@@ -111,6 +111,10 @@ The protocols were understood thanks to these projects. No code was copied from 
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl)
 - The Linux kernel HID drivers
 
+## 📄 License
+
+[MIT](LICENSE)
+
 ---
 
 <sub>Not affiliated with Apple, Logitech, Microsoft, Nintendo or SteelSeries. Product names belong to their owners.</sub>
