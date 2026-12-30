@@ -82,13 +82,13 @@ Run the console version. It lists every device and explains what each method fou
 
 ## 🪶 Performance
 
-Measured on one Windows 11 PC, before the Modern style was added:
+Measured on one Windows 11 PC:
 
 | | |
 |---|---|
-| CPU over 30 s idle | 0.3 ms |
-| CPU per refresh | about 8 ms |
-| Memory | about 20 MB working set, 3 MB of it private |
+| CPU over 25 s idle | about 0.5 ms |
+| CPU per refresh | about 11 ms |
+| Memory | about 21 MB working set, 4 MB of it private |
 
 ## 🧩 How it is organised
 
