@@ -2,7 +2,6 @@
 //! Everything is created per draw and released, since draws are rare.
 
 use crate::scan::{Kind, Tile};
-use crate::settings::Style;
 use perbluetage::battery::{Charge, Level};
 use std::f32::consts::TAU;
 use windows::Win32::Foundation::*;
@@ -18,6 +17,12 @@ use windows_numerics::Vector2;
 const COLUMNS: usize = 4;
 const EMPTY_W: f32 = 200.0;
 const EMPTY_H: f32 = 56.0;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    Classic,
+    Modern,
+}
 
 /// How the card looks.
 #[derive(Clone, Copy)]

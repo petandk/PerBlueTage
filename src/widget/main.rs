@@ -13,7 +13,7 @@ mod startup;
 mod tray;
 
 use scan::{Scan, Tile};
-use draw::Look;
+use draw::{Look, Style};
 use settings::{INTERVALS, Settings, Theme};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -427,7 +427,12 @@ fn paint(hwnd: HWND, why: &str) {
     let Some(tiles) = APP.with(|a| a.tiles.borrow().clone()) else { return };
     let (anchor, look) = APP.with(|a| {
         let s = a.settings.borrow();
-        (a.anchor.get(), Look { light: a.light.get(), style: s.style, opacity: s.opacity })
+        let look = Look {
+            light: a.light.get(),
+            style: if s.theme == Theme::Modern { Style::Modern } else { Style::Classic },
+            opacity: s.opacity,
+        };
+        (a.anchor.get(), look)
     });
     unsafe {
         let probe = RECT { left: anchor.x - 1, top: anchor.y, right: anchor.x, bottom: anchor.y + 1 };
@@ -588,16 +593,13 @@ fn command(hwnd: HWND, id: usize) {
         }
         _ => {
             let theme = id.checked_sub(menu::THEME).and_then(|i| menu::THEMES.get(i));
-            let style = id.checked_sub(menu::STYLE).and_then(|i| menu::STYLES.get(i));
             let minutes = id.checked_sub(menu::INTERVAL).and_then(|i| INTERVALS.get(i));
             let device =
                 APP.with(|a| id.checked_sub(menu::DEVICE).and_then(|i| a.listed.borrow().get(i).cloned()));
             if let Some((theme, _)) = theme {
                 change(|s| s.theme = *theme);
-                update_theme(hwnd);
-            } else if let Some((style, _)) = style {
-                change(|s| s.style = *style);
-                paint(hwnd, "style");
+                APP.with(|a| a.light.set(light_theme(*theme)));
+                paint(hwnd, "theme");
             } else if let Some(minutes) = minutes {
                 change(|s| s.minutes = *minutes);
                 start_polling(hwnd);
@@ -703,7 +705,7 @@ fn light_theme(theme: Theme) -> bool {
         return true;
     }
     match theme {
-        Theme::System => theme_value(w!("AppsUseLightTheme")),
+        Theme::System | Theme::Modern => theme_value(w!("AppsUseLightTheme")),
         Theme::Light => true,
         Theme::Dark => false,
     }

@@ -1,6 +1,6 @@
 //! The menu shared by the tray icon and the widget.
 
-use crate::settings::{INTERVALS, Settings, Style, Theme};
+use crate::settings::{INTERVALS, Settings, Theme};
 use crate::startup::State;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -13,15 +13,17 @@ pub const STARTUP: usize = 4;
 pub const MOVE: usize = 5;
 pub const EXIT: usize = 6;
 pub const OPACITY: usize = 7;
-/// Followed by the position in `THEMES`, `STYLES`, `INTERVALS` or the device list.
+/// Followed by the position in `THEMES`, `INTERVALS` or the device list.
 pub const THEME: usize = 10;
-pub const STYLE: usize = 15;
 pub const INTERVAL: usize = 20;
 pub const DEVICE: usize = 100;
 
-pub const THEMES: [(Theme, PCWSTR); 3] =
-    [(Theme::System, w!("System")), (Theme::Light, w!("Light")), (Theme::Dark, w!("Dark"))];
-pub const STYLES: [(Style, PCWSTR); 2] = [(Style::Classic, w!("Classic")), (Style::Modern, w!("Modern"))];
+pub const THEMES: [(Theme, PCWSTR); 4] = [
+    (Theme::System, w!("System")),
+    (Theme::Light, w!("Light")),
+    (Theme::Dark, w!("Dark")),
+    (Theme::Modern, w!("Modern")),
+];
 
 /// The choice arrives as WM_COMMAND.
 pub fn show(hwnd: HWND, at: POINT, s: &Settings, devices: &[(String, String)], startup: State, can_move: bool) {
@@ -58,11 +60,6 @@ unsafe fn fill(menu: HMENU, s: &Settings, devices: &[(String, String)], startup:
         AppendMenuW(menu, MF_POPUP, sub.0 as usize, w!("Theme"))?;
         for (i, (theme, name)) in THEMES.iter().enumerate() {
             AppendMenuW(sub, checked(s.theme == *theme), THEME + i, *name)?;
-        }
-        let sub = CreatePopupMenu()?;
-        AppendMenuW(menu, MF_POPUP, sub.0 as usize, w!("Style"))?;
-        for (i, (style, name)) in STYLES.iter().enumerate() {
-            AppendMenuW(sub, checked(s.style == *style), STYLE + i, *name)?;
         }
         AppendMenuW(menu, MF_STRING, OPACITY, w!("Opacity..."))?;
         let sub = CreatePopupMenu()?;

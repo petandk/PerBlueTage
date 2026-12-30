@@ -11,7 +11,7 @@ No Electron, no webview: just Rust and the Windows API.
 ![Windows](https://img.shields.io/badge/Windows-11-0078D4)
 ![Size](https://img.shields.io/badge/exe-~0.5_MB-34C759)
 
-<img src="docs/modern.png" alt="Modern style, dark and light" width="560">
+<img src="docs/modern.png" alt="Modern theme, in dark and light mode" width="560">
 
 </div>
 
@@ -21,15 +21,17 @@ No Electron, no webview: just Rust and the Windows API.
 - 🎧 **Bluetooth and USB dongles** in one place.
 - 🎯 **Honest readings.** If a device only reports rough levels, you see "Medium", not a made-up percentage. If a battery can't be read, it says so.
 - 😴 **Remembers sleeping devices.** Their last known level is shown dimmed.
-- 🎨 **Two styles**, light and dark themes, and adjustable opacity.
+- 🎨 **Light, dark and Mac-like Modern themes**, with adjustable opacity.
 - 📌 **Tray icon** with every level in its tooltip.
 - 🪶 **Very light.** It sleeps until a device connects or the refresh timer fires.
 
-## 🎨 Styles
+## 🎨 Themes
 
-| Classic | Every state |
+Modern is shown at the top. It follows Windows' light or dark mode.
+
+| Dark and Light | Every state |
 |:---:|:---:|
-| <img src="docs/classic.png" alt="Classic style, dark and light" width="400"> | <img src="docs/states.png" alt="Percentages, coarse levels, charging, sleeping and unreadable devices" width="400"> |
+| <img src="docs/classic.png" alt="Dark and Light themes" width="400"> | <img src="docs/states.png" alt="Percentages, coarse levels, charging, sleeping and unreadable devices" width="400"> |
 
 Rings in four segments are coarse levels. A continuous ring is a real percentage.
 
@@ -63,7 +65,7 @@ Drag the widget to place it. Right-click it or its tray icon for the menu, and l
 <img src="docs/menu.png" alt="The menu" align="right">
 
 - **Devices:** choose what to show. Hidden devices are not queried at all.
-- **Theme, Style and Opacity:** change how it looks.
+- **Theme and Opacity:** change how it looks.
 - **Refresh every:** 1, 5, 15 or 30 minutes.
 - **Start with Windows:** no admin rights needed.
 - **Move to a safe folder:** moves the program to `%LOCALAPPDATA%\Programs\PerBlueTage`.

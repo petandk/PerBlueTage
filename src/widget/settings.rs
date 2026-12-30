@@ -8,12 +8,7 @@ pub enum Theme {
     System,
     Light,
     Dark,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Style {
-    #[default]
-    Classic,
+    /// Mac-like look. Follows the system for light or dark.
     Modern,
 }
 
@@ -30,7 +25,6 @@ pub struct Settings {
     pub visible: bool,
     pub locked: bool,
     pub theme: Theme,
-    pub style: Style,
     /// Opacity of the card background, in percent.
     pub opacity: u8,
     pub minutes: u32,
@@ -40,7 +34,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { position: None, visible: true, locked: false, theme: Theme::System, style: Style::Classic, opacity: 90, minutes: 5, hidden: Vec::new() }
+        Self { position: None, visible: true, locked: false, theme: Theme::System, opacity: 90, minutes: 5, hidden: Vec::new() }
     }
 }
 
@@ -78,10 +72,10 @@ impl Settings {
                     s.theme = match value {
                         "light" => Theme::Light,
                         "dark" => Theme::Dark,
+                        "modern" => Theme::Modern,
                         _ => Theme::System,
                     }
                 }
-                "style" => s.style = if value == "modern" { Style::Modern } else { Style::Classic },
                 "opacity" => {
                     if let Some(o) = value.parse().ok().filter(|o| (MIN_OPACITY..=100).contains(o)) {
                         s.opacity = o;
@@ -108,10 +102,10 @@ impl Settings {
             Theme::System => "system",
             Theme::Light => "light",
             Theme::Dark => "dark",
+            Theme::Modern => "modern",
         };
-        let style = if self.style == Style::Modern { "modern" } else { "classic" };
         let mut t = format!(
-            "visible={}\nlocked={}\ntheme={theme}\nstyle={style}\nopacity={}\nminutes={}\n",
+            "visible={}\nlocked={}\ntheme={theme}\nopacity={}\nminutes={}\n",
             self.visible, self.locked, self.opacity, self.minutes
         );
         if let Some((x, y)) = self.position {
@@ -138,8 +132,7 @@ mod tests {
             position: Some((-20, 35)),
             visible: false,
             locked: true,
-            theme: Theme::Dark,
-            style: Style::Modern,
+            theme: Theme::Modern,
             opacity: 45,
             minutes: 15,
             hidden: vec![("bt:aabbccddeeff".into(), "A = B | C".into())],
