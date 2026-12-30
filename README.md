@@ -21,13 +21,13 @@ No Electron, no webview: just Rust and the Windows API.
 - 🎧 **Bluetooth and USB dongles** in one place.
 - 🎯 **Honest readings.** If a device only reports rough levels, you see "Medium", not a made-up percentage. If a battery can't be read, it says so.
 - 😴 **Remembers sleeping devices.** Their last known level is shown dimmed.
-- 🎨 **Light, dark and Mac-like Modern themes**, with adjustable opacity.
+- 🎨 **A colourful Modern theme**, plus plain light and dark ones, all with adjustable opacity.
 - 📌 **Tray icon** with every level in its tooltip.
 - 🪶 **Very light.** It sleeps until a device connects or the refresh timer fires.
 
 ## 🎨 Themes
 
-Modern is shown at the top. It follows Windows' light or dark mode.
+Modern, the default, is shown at the top. It follows Windows' light or dark mode.
 
 | Dark and Light | Every state |
 |:---:|:---:|
@@ -88,8 +88,8 @@ Measured on one Windows 11 PC:
 
 | | |
 |---|---|
-| CPU over 25 s idle | about 0.5 ms |
-| CPU per refresh | about 11 ms |
+| CPU over 25 s idle | 0.5 to 1.5 ms |
+| CPU per refresh | about 6 to 20 ms |
 | Memory | about 21 MB working set, 4 MB of it private |
 
 ## 🧩 How it is organised

@@ -45,7 +45,9 @@ struct Layout {
     icon: f32,
     /// Top, height and font size of the battery text.
     value: (f32, f32, f32),
-    names: bool,
+    /// Space above the ring, and top of the device name.
+    top: f32,
+    name: f32,
 }
 
 const CLASSIC: Layout = Layout {
@@ -57,19 +59,21 @@ const CLASSIC: Layout = Layout {
     corner: 20.0,
     icon: 22.0,
     value: (74.0, 20.0, 15.0),
-    names: true,
+    top: 0.0,
+    name: 95.0,
 };
 
 const MODERN: Layout = Layout {
-    margin: 10.0,
-    pad: 14.0,
-    tile: (100.0, 118.0),
-    radius: 34.0,
-    stroke: 8.0,
+    margin: 12.0,
+    pad: 10.0,
+    tile: (108.0, 140.0),
+    radius: 31.0,
+    stroke: 6.0,
     corner: 28.0,
-    icon: 28.0,
-    value: (84.0, 32.0, 23.0),
-    names: false,
+    icon: 21.0,
+    value: (88.0, 24.0, 18.0),
+    top: 12.0,
+    name: 112.0,
 };
 
 fn layout(style: Style) -> &'static Layout {
@@ -82,6 +86,17 @@ fn layout(style: Style) -> &'static Layout {
 const GREEN: D2D1_COLOR_F = rgb(0x34, 0xC7, 0x59, 1.0);
 const YELLOW: D2D1_COLOR_F = rgb(0xFF, 0xC4, 0x0A, 1.0);
 const RED: D2D1_COLOR_F = rgb(0xFF, 0x45, 0x3A, 1.0);
+
+/// Start and end colours of a gradient.
+type Blend = (D2D1_COLOR_F, D2D1_COLOR_F);
+
+const fn hex(c: u32) -> D2D1_COLOR_F {
+    rgb((c >> 16) as u8, (c >> 8) as u8, c as u8, 1.0)
+}
+
+fn fade(c: D2D1_COLOR_F, by: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F { a: c.a * by, ..c }
+}
 
 const fn rgb(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a }
@@ -220,8 +235,8 @@ struct Painter<'a> {
     value: IDWriteTextFormat,
     message: IDWriteTextFormat,
     label: IDWriteTextFormat,
-    /// Top and bottom of the card background.
-    card: (D2D1_COLOR_F, D2D1_COLOR_F),
+    /// Card background, from the top left to the bottom right.
+    card: [D2D1_COLOR_F; 3],
     track: D2D1_COLOR_F,
     text: D2D1_COLOR_F,
     dim: D2D1_COLOR_F,
@@ -267,18 +282,25 @@ impl<'a> Painter<'a> {
             let layout = layout(look.style);
             let a = look.opacity as f32 / 100.0;
             let (card, ink) = match (look.style, look.light) {
-                (Style::Classic, true) => ((rgb(0xF6, 0xF6, 0xF8, a), rgb(0xF6, 0xF6, 0xF8, a)), 0x1C),
-                (Style::Classic, false) => ((rgb(0x1E, 0x1E, 0x20, a), rgb(0x1E, 0x1E, 0x20, a)), 0xFF),
-                (Style::Modern, true) => ((rgb(0xFF, 0xFF, 0xFF, a), rgb(0xE4, 0xE7, 0xEE, a)), 0x1C),
-                (Style::Modern, false) => ((rgb(0x42, 0x43, 0x4A, a), rgb(0x1F, 0x20, 0x25, a)), 0xFF),
+                (Style::Classic, true) => ([0xF6F6F8; 3], 0x1C1C1C),
+                (Style::Classic, false) => ([0x1E1E20; 3], 0xFFFFFF),
+                (Style::Modern, true) => ([0xCFE6FF, 0xE6DBFF, 0xFFDCEB], 0x251B4D),
+                (Style::Modern, false) => ([0x16204A, 0x3A2380, 0x6A2A86], 0xFFFFFF),
             };
-            let weight = if look.style == Style::Modern { DWRITE_FONT_WEIGHT_LIGHT } else { DWRITE_FONT_WEIGHT_SEMI_BOLD };
-            let ink = |a| rgb(ink, ink, ink, a);
+            let card = card.map(|c| fade(hex(c), a));
+            // Windows 11's newer text font, for the modern look only.
+            let mut variable = BOOL(0);
+            if let Some(fonts) = &fonts {
+                fonts.FindFamilyName(w!("Segoe UI Variable Display"), &mut index, &mut variable)?;
+            }
+            let modern = look.style == Style::Modern && variable.as_bool();
+            let text_font = if modern { w!("Segoe UI Variable Display") } else { w!("Segoe UI") };
+            let ink = |a| fade(hex(ink), a);
             Ok(Self {
                 factory, target, look, layout, round, label, card,
                 icons: format(icon_font, DWRITE_FONT_WEIGHT_NORMAL, layout.icon)?,
                 small_icons: format(icon_font, DWRITE_FONT_WEIGHT_NORMAL, 11.0)?,
-                value: format(w!("Segoe UI"), weight, layout.value.2)?,
+                value: format(text_font, DWRITE_FONT_WEIGHT_SEMI_BOLD, layout.value.2)?,
                 message: format(w!("Segoe UI"), DWRITE_FONT_WEIGHT_SEMI_BOLD, 15.0)?,
                 track: ink(0.16),
                 text: ink(1.0),
@@ -317,16 +339,8 @@ impl<'a> Painter<'a> {
             radiusY: corner + by,
         };
         unsafe {
-            let stops = [
-                D2D1_GRADIENT_STOP { position: 0.0, color: self.card.0 },
-                D2D1_GRADIENT_STOP { position: 1.0, color: self.card.1 },
-            ];
-            let stops = self.target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
-            let line = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-                startPoint: Vector2 { x: 0.0, y: rect.top },
-                endPoint: Vector2 { x: 0.0, y: rect.bottom },
-            };
-            let fill = self.target.CreateLinearGradientBrush(&line, None, &stops)?;
+            let [a, b, c] = self.card;
+            let fill = self.gradient(&[a, b, c], rect)?;
             self.target.FillRoundedRectangle(&shape(0.0), &fill);
             if self.look.style == Style::Classic {
                 return Ok(());
@@ -345,14 +359,68 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// Gradient from the top left to the bottom right of `rect`.
+    unsafe fn gradient(&self, colors: &[D2D1_COLOR_F], rect: D2D_RECT_F) -> Result<ID2D1LinearGradientBrush> {
+        let last = (colors.len() - 1) as f32;
+        let stops: Vec<_> = (0..)
+            .zip(colors)
+            .map(|(i, &color)| D2D1_GRADIENT_STOP { position: i as f32 / last, color })
+            .collect();
+        unsafe {
+            let stops = self.target.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+            let line = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: Vector2 { x: rect.left, y: rect.top },
+                endPoint: Vector2 { x: rect.right, y: rect.bottom },
+            };
+            self.target.CreateLinearGradientBrush(&line, None, &stops)
+        }
+    }
+
+    /// Modern look: a frosted panel, and a coloured badge for the kind of device.
+    unsafe fn panel(&self, tile: &Tile, x: f32, y: f32, center: Vector2) -> Result<()> {
+        let Layout { tile: (w, h), .. } = *self.layout;
+        let rect = D2D_RECT_F { left: x + 4.0, top: y + 4.0, right: x + w - 4.0, bottom: y + h - 4.0 };
+        let shape = D2D1_ROUNDED_RECT { rect, radiusX: 20.0, radiusY: 20.0 };
+        let white = |a| rgb(0xFF, 0xFF, 0xFF, a);
+        let (glass, edge) = if self.look.light {
+            ([white(0.75), white(0.35)], [white(1.0), white(0.4)])
+        } else {
+            ([white(0.17), white(0.05)], [white(0.38), white(0.06)])
+        };
+        let (from, to) = match tile.kind {
+            Kind::Gamepad => (0xA78BFA, 0x6D28D9),
+            Kind::Headphones => (0xFF7AB8, 0xDB2777),
+            Kind::Keyboard => (0xFFB057, 0xEA580C),
+            Kind::Mouse => (0x5CC8FF, 0x2563EB),
+            Kind::Phone => (0x5EEAD4, 0x0D9488),
+            Kind::Other => (0x93A5FF, 0x4F46E5),
+        };
+        let by = if tile.last_known() { 0.4 } else { 1.0 };
+        let r = 22.0;
+        let badge = D2D_RECT_F { left: center.x - r, top: center.y - r, right: center.x + r, bottom: center.y + r };
+        unsafe {
+            self.target.FillRoundedRectangle(&shape, &self.gradient(&glass, rect)?);
+            self.target.DrawRoundedRectangle(&shape, &self.gradient(&edge, rect)?, 1.0, None);
+            let fill = self.gradient(&[fade(hex(from), by), fade(hex(to), by)], badge)?;
+            self.target.FillEllipse(&D2D1_ELLIPSE { point: center, radiusX: r, radiusY: r }, &fill);
+        }
+        Ok(())
+    }
+
     unsafe fn tile(&self, tile: &Tile, x: f32, y: f32) -> Result<()> {
         let l = self.layout;
-        let center = Vector2 { x: x + l.tile.0 / 2.0, y: y + l.radius + l.stroke };
+        let center = Vector2 { x: x + l.tile.0 / 2.0, y: y + l.top + l.radius + l.stroke };
+        let modern = self.look.style == Style::Modern;
         let charging = tile.reading.is_some_and(|r| r.charging == Some(true));
         let charge = tile.reading.map(|r| r.charge);
         let value = tile.value();
         let old = tile.last_known();
-        let shade = |c: D2D1_COLOR_F| if old { D2D1_COLOR_F { a: c.a * 0.4, ..c } } else { c };
+        let shade = |c: D2D1_COLOR_F| if old { fade(c, 0.4) } else { c };
+        let ring = |b: Band| {
+            let (from, to) = if modern { blend(b) } else { (color(b), color(b)) };
+            (shade(from), shade(to))
+        };
+        let track = (self.track, self.track);
         let line = |top: f32, height: f32| D2D_RECT_F {
             left: x + 4.0, top: y + top, right: x + l.tile.0 - 4.0, bottom: y + top + height,
         };
@@ -360,6 +428,9 @@ impl<'a> Painter<'a> {
             left: center.x - 20.0, right: center.x + 20.0, top: center.y + dy - 14.0, bottom: center.y + dy + 14.0,
         };
         unsafe {
+            if modern {
+                self.panel(tile, x, y, center)?;
+            }
             match charge {
                 // Coarse levels: four separate segments, so they never look like a percentage.
                 Some(Charge::Level(l)) => {
@@ -371,16 +442,16 @@ impl<'a> Painter<'a> {
                         Level::Full => 4,
                     };
                     for i in 0..4 {
-                        let color = if i < lit { shade(color(level_band(l))) } else { self.track };
+                        let color = if i < lit { ring(level_band(l)) } else { track };
                         self.arc(center, i as f32 / 4.0 + 0.033, 0.25 - 0.066, color)?;
                     }
                 }
                 _ => {
-                    self.arc(center, 0.0, 1.0, self.track)?;
+                    self.arc(center, 0.0, 1.0, track)?;
                     if let Some(Charge::Percent(p)) = charge
                         && p > 0
                     {
-                        self.arc(center, 0.0, p as f32 / 100.0, shade(color(band(p))))?;
+                        self.arc(center, 0.0, p as f32 / 100.0, ring(band(p)))?;
                     }
                 }
             }
@@ -392,26 +463,48 @@ impl<'a> Painter<'a> {
                 Kind::Phone => "\u{E8EA}",
                 Kind::Other => "\u{E702}",
             };
-            self.write(icon, &self.icons, around(if charging { -5.0 } else { 0.0 }), shade(self.text))?;
-            if charging {
-                self.write("\u{E945}", &self.small_icons, around(13.0), GREEN)?;
+            if modern {
+                self.write(icon, &self.icons, around(0.0), shade(rgb(0xFF, 0xFF, 0xFF, 1.0)))?;
+                if charging {
+                    // A small badge on the ring's lower right.
+                    let c = Vector2 { x: center.x + 23.0, y: center.y + 23.0 };
+                    let dot = D2D1_ELLIPSE { point: c, radiusX: 10.0, radiusY: 10.0 };
+                    let fill = self.target.CreateSolidColorBrush(&rgb(0xFF, 0xFF, 0xFF, 1.0), None)?;
+                    self.target.FillEllipse(&dot, &fill);
+                    let rect = D2D_RECT_F { left: c.x - 10.0, top: c.y - 10.0, right: c.x + 10.0, bottom: c.y + 10.0 };
+                    self.write("\u{E945}", &self.small_icons, rect, hex(0x059669))?;
+                }
+            } else {
+                self.write(icon, &self.icons, around(if charging { -5.0 } else { 0.0 }), shade(self.text))?;
+                if charging {
+                    self.write("\u{E945}", &self.small_icons, around(13.0), GREEN)?;
+                }
             }
             let font = if charge.is_some() { &self.value } else { &self.message };
             self.write(&value, font, line(l.value.0, l.value.1), if old { self.dim } else { self.text })?;
-            if l.names {
-                self.write(&tile.name, &self.label, line(95.0, 16.0), self.dim)?;
+            let mut name = line(l.name, 16.0);
+            if modern {
+                (name.left, name.right) = (name.left + 6.0, name.right - 6.0);
             }
-            Ok(())
+            self.write(&tile.name, &self.label, name, self.dim)
         }
     }
 
     /// Arc clockwise from the top. `start` and `length` are fractions of a turn.
-    unsafe fn arc(&self, c: Vector2, start: f32, length: f32, color: D2D1_COLOR_F) -> Result<()> {
+    unsafe fn arc(&self, c: Vector2, start: f32, length: f32, (from, to): Blend) -> Result<()> {
         let Layout { radius, stroke, .. } = *self.layout;
         unsafe {
-            let brush = self.target.CreateSolidColorBrush(&color, None)?;
+            let bounds =
+                D2D_RECT_F { left: c.x - radius, top: c.y - radius, right: c.x + radius, bottom: c.y + radius };
+            let brush = self.gradient(&[from, to], bounds)?;
+            // Only the coloured part of a modern ring glows, not its grey track.
+            let glow = self.look.style == Style::Modern && from != self.track;
+            let halo = self.gradient(&[fade(from, 0.22), fade(to, 0.22)], bounds)?;
             if length >= 0.999 {
                 let ring = D2D1_ELLIPSE { point: c, radiusX: radius, radiusY: radius };
+                if glow {
+                    self.target.DrawEllipse(&ring, &halo, stroke + 6.0, None);
+                }
                 self.target.DrawEllipse(&ring, &brush, stroke, None);
                 return Ok(());
             }
@@ -431,6 +524,9 @@ impl<'a> Painter<'a> {
             });
             sink.EndFigure(D2D1_FIGURE_END_OPEN);
             sink.Close()?;
+            if glow {
+                self.target.DrawGeometry(&path, &halo, stroke + 6.0, &self.round);
+            }
             self.target.DrawGeometry(&path, &brush, stroke, &self.round);
             Ok(())
         }
@@ -474,5 +570,14 @@ fn color(band: Band) -> D2D1_COLOR_F {
         Band::Good => GREEN,
         Band::Low => YELLOW,
         Band::Critical => RED,
+    }
+}
+
+/// Ring colours of the modern look. They mean the same as the plain ones.
+fn blend(band: Band) -> Blend {
+    match band {
+        Band::Good => (hex(0x5EF2C2), hex(0x10B981)),
+        Band::Low => (hex(0xFFE066), hex(0xFF9500)),
+        Band::Critical => (hex(0xFF8A7A), hex(0xFF2D55)),
     }
 }

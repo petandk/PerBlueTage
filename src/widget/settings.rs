@@ -4,11 +4,11 @@ use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Theme {
-    #[default]
     System,
     Light,
     Dark,
     /// Mac-like look. Follows the system for light or dark.
+    #[default]
     Modern,
 }
 
@@ -34,7 +34,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { position: None, visible: true, locked: false, theme: Theme::System, opacity: 90, minutes: 5, hidden: Vec::new() }
+        Self { position: None, visible: true, locked: false, theme: Theme::Modern, opacity: 90, minutes: 5, hidden: Vec::new() }
     }
 }
 
@@ -72,8 +72,8 @@ impl Settings {
                     s.theme = match value {
                         "light" => Theme::Light,
                         "dark" => Theme::Dark,
-                        "modern" => Theme::Modern,
-                        _ => Theme::System,
+                        "system" => Theme::System,
+                        _ => Theme::Modern,
                     }
                 }
                 "opacity" => {
@@ -132,7 +132,7 @@ mod tests {
             position: Some((-20, 35)),
             visible: false,
             locked: true,
-            theme: Theme::Modern,
+            theme: Theme::Light,
             opacity: 45,
             minutes: 15,
             hidden: vec![("bt:aabbccddeeff".into(), "A = B | C".into())],
